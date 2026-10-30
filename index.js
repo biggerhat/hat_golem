@@ -1,0 +1,227 @@
+require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const { Client, Collection, Events, GatewayIntentBits } = require('discord.js');
+const { COOLDOWN_MS } = require('./lib/constants');
+const { apiSearch } = require('./lib/api');
+const { sendPaginated } = require('./lib/paginator');
+const log = require('./lib/logger');
+const telemetry = require('./lib/telemetry');
+
+const token = process.env.DISCORD_TOKEN;
+const prefix = process.env.COMMAND_PREFIX || '!';
+
+if (!token) {
+	log.error('DISCORD_TOKEN is required. Set it in .env or as an environment variable.');
+	process.exit(1);
+}
+
+// Messages that @mention the bot (and DMs) always include their content, so mention commands only
+// need the non-privileged GuildMessages intent. The `!` prefix needs the privileged Message Content
+// intent, which Discord rarely approves for bots that have slash commands, so it stays opt-in.
+const messageContent = process.env.MESSAGE_CONTENT_INTENT === 'true';
+
+const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages];
+if (messageContent) intents.push(GatewayIntentBits.MessageContent);
+else log.info('MESSAGE_CONTENT_INTENT is not "true"; text commands work via @mention only (no "!" prefix)');
+
+const client = new Client({ intents });
+
+// --- Load Commands ---
+
+const commands = new Collection();
+const aliases = new Map();
+const commandFiles = fs.readdirSync(path.join(__dirname, 'commands')).filter((f) => f.endsWith('.js'));
+
+for (const file of commandFiles) {
+	const cmd = require(`./commands/${file}`);
+	commands.set(cmd.name, cmd);
+	if (cmd.aliases) {
+		for (const alias of cmd.aliases) {
+			aliases.set(alias, cmd.name);
+		}
+	}
+}
+
+// --- Cooldowns ---
+
+const cooldowns = new Map();
+
+function isOnCooldown(userId) {
+	const last = cooldowns.get(userId);
+	if (last && Date.now() - last < COOLDOWN_MS) return true;
+	cooldowns.set(userId, Date.now());
+	return false;
+}
+
+// --- Response Helper ---
+
+async function sendResult(target, result) {
+	if (result === null) {
+		const content = 'No results found.';
+		if (target.editReply) return target.editReply({ content });
+		return target.channel.send(content);
+	}
+
+	if (result.paginated) {
+		return sendPaginated(target, result);
+	}
+
+	const payload = { embeds: [result] };
+	if (target.editReply) return target.editReply(payload);
+	return target.channel.send(payload);
+}
+
+// --- Text Commands (@mention, or prefix when Message Content is enabled) ---
+
+/**
+ * Returns the command text after the bot mention (or prefix), or null if the message isn't addressed
+ * to the bot. "@Hat Gamin mini Coryphee" -> "mini Coryphee".
+ */
+function extractCommandText(message) {
+	const content = message.content.trim();
+	const mention = new RegExp(`^<@!?${client.user.id}>`).exec(content);
+	if (mention) return content.slice(mention[0].length).trim();
+	if (messageContent && content.startsWith(prefix)) return content.slice(prefix.length).trim();
+	return null;
+}
+
+client.on(Events.MessageCreate, async (message) => {
+	if (message.author.bot || !client.user) return;
+
+	const text = extractCommandText(message);
+	if (text === null) return;
+
+	if (text === '') {
+		if (isOnCooldown(message.author.id)) return;
+		return message.channel.send('Hi! Use `/help` to see what I can do, or mention me with a command, e.g. `@Hat Gamin mini Coryphee`.');
+	}
+
+	const args = text.split(/ +/);
+	const commandName = args.shift().toLowerCase();
+
+	const resolvedName = aliases.get(commandName) || commandName;
+	const cmd = commands.get(resolvedName);
+	if (!cmd) return;
+
+	if (isOnCooldown(message.author.id)) return;
+
+	const searchTerm = args.join(' ');
+
+	const noArgCommands = ['help', 'beta', 'botstats', 'ping'];
+	if (!searchTerm && !noArgCommands.includes(commandName)) {
+		return message.channel.send('You need to supply a search term!');
+	}
+
+	try {
+		telemetry.recordCommand(cmd.name, 'prefix');
+		const result = await cmd.execute(searchTerm, {}, client);
+		if (result === null) {
+			return message.channel.send(`No results found for "**${searchTerm}**".`);
+		}
+		if (result.paginated) {
+			return sendPaginated(message, result);
+		}
+		return message.channel.send({ embeds: [result] });
+	}
+	catch (err) {
+		telemetry.recordError(cmd.name, err);
+		log.error(`Error handling text command ${commandName}:`, err.message);
+		return message.channel.send('Something went wrong fetching that info. Please try again.');
+	}
+});
+
+// --- Slash Commands & Autocomplete ---
+
+client.on(Events.InteractionCreate, async (interaction) => {
+	if (interaction.isAutocomplete()) {
+		const cmd = commands.get(interaction.commandName);
+		if (!cmd?.autocompleteEndpoint) return;
+
+		const query = interaction.options.getFocused();
+		if (query.length < 2) return interaction.respond([]);
+
+		try {
+			const nameField = cmd.autocompleteNameField || 'name';
+			const results = await apiSearch(cmd.autocompleteEndpoint, query, {
+				per_page: '10',
+				...cmd.autocompleteParams,
+			});
+			const choices = results.slice(0, 25).map((r) => {
+				const name = (r[nameField] || r.name || '').slice(0, 100);
+				return { name, value: name };
+			});
+			await interaction.respond(choices);
+		}
+		catch {
+			await interaction.respond([]);
+		}
+
+		return;
+	}
+
+	if (!interaction.isChatInputCommand()) return;
+
+	const cmd = commands.get(interaction.commandName);
+	if (!cmd) return;
+
+	if (isOnCooldown(interaction.user.id)) {
+		return interaction.reply({ content: 'Please wait a moment before using another command.', ephemeral: true });
+	}
+
+	const search = interaction.options.getString('query') || '';
+	const options = {};
+	const optionalStrings = ['type', 'version'];
+	for (const key of optionalStrings) {
+		const val = interaction.options.getString(key);
+		if (val) options[key] = val;
+	}
+
+	await interaction.deferReply({ ephemeral: !!cmd.ephemeral });
+
+	try {
+		telemetry.recordCommand(cmd.name, 'slash');
+		const result = await cmd.execute(search, options, client);
+		await sendResult(interaction, result, cmd);
+	}
+	catch (err) {
+		telemetry.recordError(cmd.name, err);
+		log.error(`Error handling /${interaction.commandName}:`, err.message);
+		return interaction.editReply({ content: 'Something went wrong fetching that info. Please try again.' });
+	}
+});
+
+// --- Ready ---
+
+client.once(Events.ClientReady, (readyClient) => {
+	log.info(`Ready! Logged in as ${readyClient.user.tag}`);
+	log.info(`Serving ${readyClient.guilds.cache.size} servers`);
+	log.info(`Loaded ${commands.size} commands`);
+	telemetry.start(readyClient);
+});
+
+async function login() {
+	try {
+		await client.login(token);
+	}
+	catch (err) {
+		log.error('Failed to login:', err.message);
+		// Exiting here makes pm2 restart-loop and burn through Discord's daily session limit,
+		// so when the limit is hit, sleep until it resets and try once more.
+		const reset = /resets at (\S+)/.exec(err.message);
+		if (reset) {
+			const waitMs = Math.max(new Date(reset[1]).getTime() - Date.now(), 0) + 5000;
+			log.warn(`Session limit reached; retrying login in ${Math.round(waitMs / 60000)} minutes`);
+			setTimeout(login, waitMs);
+			return;
+		}
+		if (/disallowed intents/i.test(err.message)) {
+			// Exiting would just make pm2 restart-loop; stay idle until the config is fixed.
+			log.error('Enable the Message Content intent in the developer portal, or unset MESSAGE_CONTENT_INTENT, then restart.');
+			return;
+		}
+		process.exit(1);
+	}
+}
+
+login();
