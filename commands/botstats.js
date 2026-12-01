@@ -6,6 +6,7 @@ module.exports = {
 	aliases: [],
 	description: 'Show server count',
 	ephemeral: true,
+	noQuery: true,
 	slash: new SlashCommandBuilder()
 		.setName('botstats')
 		.setDescription('Show bot server count'),

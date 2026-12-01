@@ -17,7 +17,8 @@
     "pm2:start": "pm2 start pm2.config.js",
     "pm2:restart": "pm2 restart hat_golem",
     "pm2:logs": "pm2 logs hat_golem",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "biggerhat",
