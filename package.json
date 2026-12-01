@@ -1,7 +1,15 @@
 {
   "name": "hat_golem",
   "version": "2.0.0",
-  "description": "Hat Gamin - Malifaux Discord Bot powered by BiggerHat.net",
+  "description": "Hat Golem: a Malifaux Discord bot powered by BiggerHat.net",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/biggerhat/hat_golem.git"
+  },
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -12,7 +20,7 @@
     "lint": "eslint ."
   },
   "keywords": [],
-  "author": "",
+  "author": "biggerhat",
   "license": "ISC",
   "dependencies": {
     "discord.js": "^14.21.0",

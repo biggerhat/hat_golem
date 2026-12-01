@@ -26,9 +26,8 @@ There are no tests configured.
 - `lib/telemetry.js` — in-memory counters (commands, errors, API calls/latency, cache hits) sent to `POST {API_BASE_URL}/api/bot/heartbeat` every 60s with `BOT_TELEMETRY_TOKEN`. Unsent counters are carried into the next heartbeat. Shown on the BiggerHat admin Bot Monitor page; disabled when the token is unset.
 - `lib/constants.js` — base URLs, embed colors, cache/cooldown settings.
 - `deploy-commands.js` — one-time script to register slash commands with Discord's API.
-- `index.old.js` — preserved copy of the original single-file bot for fallback.
 
-All API calls go through `apiSearch()` which hits `https://biggerhat.net/api/v1/{endpoint}?search=...`. The BiggerHat v3 API source is at `../biggerhat-v3`.
+All API calls go through `apiSearch()` which hits `https://biggerhat.net/api/v1/{endpoint}?search=...`. The BiggerHat API source lives in the `biggerhat_v3` repository.
 
 ### Adding a new command
 
@@ -44,7 +43,7 @@ Environment variables via `.env` (see `.env.example`):
 - `BOT_TELEMETRY_TOKEN` — shared secret for heartbeats; must equal `BOT_TELEMETRY_TOKEN` in the BiggerHat v3 `.env` (optional)
 - `API_BASE_URL` — BiggerHat base URL (default: `https://biggerhat.net`)
 
-Legacy `config.json` is no longer used. Both `config.json` and `.env` are in `.gitignore`.
+`.env` is in `.gitignore`; never commit secrets.
 
 ## Style
 

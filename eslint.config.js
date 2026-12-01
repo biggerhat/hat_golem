@@ -3,7 +3,7 @@ const js = require('@eslint/js');
 module.exports = [
 	js.configs.recommended,
 	{
-		ignores: ['node_modules/', 'index.old.js'],
+		ignores: ['node_modules/'],
 	},
 	{
 		languageOptions: {
