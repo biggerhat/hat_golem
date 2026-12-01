@@ -6,6 +6,7 @@ module.exports = {
 	aliases: [],
 	description: 'Check bot latency',
 	ephemeral: true,
+	noQuery: true,
 	slash: new SlashCommandBuilder()
 		.setName('ping')
 		.setDescription('Check bot latency'),

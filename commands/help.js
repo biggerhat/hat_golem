@@ -7,6 +7,7 @@ module.exports = {
 	aliases: ['beta'],
 	description: 'Show all available commands',
 	ephemeral: true,
+	noQuery: true,
 	slash: new SlashCommandBuilder()
 		.setName('help')
 		.setDescription('Show all available Hat Gamin commands'),
@@ -27,6 +28,7 @@ module.exports = {
 				'`/action <name>` — Search for an action',
 				'`/ability <name>` — Search for an ability',
 				'`/trigger <name>` — Search for a trigger',
+				'`/lore <name>` — Find the novellas, articles and broadcasts a piece of lore appears in',
 				'',
 				'**Encounter**',
 				'`/scheme <name>` — Look up a scheme',
@@ -34,6 +36,9 @@ module.exports = {
 				'`/marker <name>` — Look up marker size and traits',
 				'`/token <name>` — Look up token info',
 				'`/terrain <name>` — Search for a terrain trait',
+				'',
+				'**Crew Builder**',
+				'`/crewbuild <share code or name>` — Show a public crew build',
 				'',
 				'**Collections & Media**',
 				'`/faction <name>` — Show faction info',

@@ -13,6 +13,8 @@ optional `!` prefix) in chat.
 | Command | Aliases | What it does |
 |---|---|---|
 | `ability`, `action`, `trigger` | | Search an ability, action or trigger |
+| `lore` | | Find the novellas, articles and broadcasts a piece of lore appears in, with linked characters |
+| `crewbuild` | `build` | Show a public crew build from the BiggerHat crew builder, by share code or name |
 | `mini` | `bmini` | Search for a character |
 | `miniature` | | Search for a specific miniature / sculpt |
 | `upgrade`, `crew` | `bupgrade`, `bcrew` | Search a character upgrade or crew upgrade |
@@ -25,6 +27,15 @@ optional `!` prefix) in chat.
 
 Results with several matches are paginated. Each user has a short cooldown (3 s) between commands, and API responses are
 cached in memory for 5 minutes.
+
+### Rate limits
+
+The BiggerHat API allows 30 requests a minute per IP, shared by everyone using the bot. Autocomplete is therefore answered from a
+locally cached list of names (no API call per keystroke), identical concurrent lookups share one request, and a `429` pauses all
+API calls until `Retry-After` passes, with a clear message to the user. Details and the endpoint list are in
+[docs/api-coverage.md](docs/api-coverage.md).
+
+The bot never pings anyone: replies use `allowedMentions: { parse: [] }`, and search terms echoed back are escaped.
 
 ## Requirements
 
@@ -61,13 +72,15 @@ Set these in `.env` (never commit it; `.env.example` lists the names only).
 
 ```bash
 npm run lint
+npm test        # Node's built-in test runner; no network needed (fetch is mocked)
 ```
 
 Add a command by creating `commands/<name>.js` that exports `{ name, aliases, description, slash, execute(search, options, client) }`;
-it is loaded automatically. Run `npm run deploy` afterwards to register the slash command. See `CLAUDE.md` for the architecture
+it is loaded automatically. Set `noQuery: true` if it takes no search term, `ephemeral: true` for private replies, and
+`autocompleteEndpoint` (plus `autocompleteNameField` / `autocompleteParams`) to enable autocomplete. Run `npm run deploy` afterwards to register the slash command. See `CLAUDE.md` for the architecture
 notes and code style (tabs, single quotes, Stroustrup braces).
 
-CI (`.github/workflows/ci.yml`) runs lint and checks that every command module loads. There is no test suite yet.
+CI (`.github/workflows/ci.yml`) runs lint, the tests, and a check that every command module loads.
 
 ## Contributing and security
 

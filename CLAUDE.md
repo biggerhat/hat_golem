@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Hat Gamin is a Discord bot that queries the BiggerHat.net v1 API (`/api/v1/`) to retrieve Malifaux tabletop game information. Supports both `!` prefix commands and Discord slash commands.
+Hat Gamin (repo: hat_golem) is a Discord bot that queries the BiggerHat.net v1 API (`/api/v1/`) to retrieve Malifaux tabletop game information. Supports both `!` prefix commands and Discord slash commands.
 
 ## Commands
 
@@ -16,22 +16,25 @@ Hat Gamin is a Discord bot that queries the BiggerHat.net v1 API (`/api/v1/`) to
 - `npm run pm2:logs` — view logs
 - `npm run lint` — lint all files
 
-There are no tests configured.
+- `npm test` — run the unit tests (`node --test`, no network).
 
 ## Architecture
 
 - `index.js` — entry point. Loads commands from `commands/`, sets up both text (`MessageCreate`: `@Hat Gamin <command> <name>`, plus the `!` prefix only when `MESSAGE_CONTENT_INTENT=true`) and slash (`InteractionCreate`) handlers, manages per-user cooldowns.
 - `commands/*.js` — one file per command. Each exports `{ name, aliases, description, slash, execute(search, options, client) }`. The `execute` function returns an `EmbedBuilder` or `null` (no results).
-- `lib/api.js` — shared API client with in-memory cache (5min TTL) and single retry on failure. Exports `apiSearch`, `apiFetch`, `pageUrl`, `multiResultEmbed`.
+- `lib/api.js` — shared API client: in-memory cache (5min TTL), shared in-flight requests, 8s timeout, one retry for network errors and 5xx only, and `429` handling (no retry; blocks calls until `Retry-After` passes). Throws `ApiError` (`status`, `retryAfter`). The API allows only 30 requests/minute per IP for the whole bot, so never add per-keystroke or looping calls. Exports `apiSearch`, `apiFetch`, `apiPage`, `pageUrl`, `multiResultEmbed`, `findExactMatch`.
+- `lib/autocomplete.js` — autocomplete from a per-endpoint name list downloaded once (100 per page, 30min TTL, one download at a time) and filtered locally; falls back to one quick API search while the list is loading.
 - `lib/telemetry.js` — in-memory counters (commands, errors, API calls/latency, cache hits) sent to `POST {API_BASE_URL}/api/bot/heartbeat` every 60s with `BOT_TELEMETRY_TOKEN`. Unsent counters are carried into the next heartbeat. Shown on the BiggerHat admin Bot Monitor page; disabled when the token is unset.
 - `lib/constants.js` — base URLs, embed colors, cache/cooldown settings.
+- `tests/` — `node:test` unit tests with a mocked `fetch` (`tests/helpers.js`).
+- `docs/api-coverage.md` — which API endpoints the bot uses and which it doesn't. Update it when you add a command or the API gains an endpoint.
 - `deploy-commands.js` — one-time script to register slash commands with Discord's API.
 
 All API calls go through `apiSearch()` which hits `https://biggerhat.net/api/v1/{endpoint}?search=...`. The BiggerHat API source lives in the `biggerhat_v3` repository.
 
 ### Adding a new command
 
-Create `commands/{name}.js` following the pattern of existing commands. It will be auto-loaded by `index.js`. Run `npm run deploy` afterward to register the slash command with Discord.
+Create `commands/{name}.js` following the pattern of existing commands (`noQuery: true` if it takes no argument). It will be auto-loaded by `index.js`. Add it to `commands/help.js` and `README.md`, add a test, then run `npm run deploy` to register the slash command with Discord.
 
 ## Configuration
 

@@ -1,9 +1,10 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const fs = require('fs');
 const path = require('path');
-const { Client, Collection, Events, GatewayIntentBits } = require('discord.js');
+const { Client, Collection, Events, GatewayIntentBits, MessageFlags, escapeMarkdown } = require('discord.js');
 const { COOLDOWN_MS } = require('./lib/constants');
-const { apiSearch } = require('./lib/api');
+const { apiSearch, ApiError } = require('./lib/api');
+const { suggest } = require('./lib/autocomplete');
 const { sendPaginated } = require('./lib/paginator');
 const log = require('./lib/logger');
 const telemetry = require('./lib/telemetry');
@@ -25,7 +26,9 @@ const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages];
 if (messageContent) intents.push(GatewayIntentBits.MessageContent);
 else log.info('MESSAGE_CONTENT_INTENT is not "true"; text commands work via @mention only (no "!" prefix)');
 
-const client = new Client({ intents });
+// Never let a message the bot sends ping anyone. Replies can echo user text, and "@everyone" in a search
+// term must not turn the bot into a mass-ping tool.
+const client = new Client({ intents, allowedMentions: { parse: [], repliedUser: false } });
 
 // --- Load Commands ---
 
@@ -52,6 +55,26 @@ function isOnCooldown(userId) {
 	if (last && Date.now() - last < COOLDOWN_MS) return true;
 	cooldowns.set(userId, Date.now());
 	return false;
+}
+
+// Forget finished cooldowns so the map doesn't grow with every user the bot has ever seen.
+setInterval(() => {
+	const now = Date.now();
+	for (const [userId, last] of cooldowns) {
+		if (now - last >= COOLDOWN_MS) cooldowns.delete(userId);
+	}
+}, 60_000).unref();
+
+// --- Errors ---
+
+function errorMessage(err) {
+	if (err instanceof ApiError && err.rateLimited) {
+		return `I'm being rate limited by BiggerHat right now. Please try again in about ${err.retryAfter || 60} seconds.`;
+	}
+	if (err instanceof ApiError && err.status === 0) {
+		return 'BiggerHat did not answer in time. Please try again in a moment.';
+	}
+	return 'Something went wrong fetching that info. Please try again.';
 }
 
 // --- Response Helper ---
@@ -108,26 +131,22 @@ client.on(Events.MessageCreate, async (message) => {
 
 	const searchTerm = args.join(' ');
 
-	const noArgCommands = ['help', 'beta', 'botstats', 'ping'];
-	if (!searchTerm && !noArgCommands.includes(commandName)) {
-		return message.channel.send('You need to supply a search term!');
+	if (!searchTerm && !cmd.noQuery) {
+		return message.channel.send(`You need to supply a search term, e.g. \`@${client.user.username} ${cmd.name} <name>\`.`);
 	}
 
 	try {
 		telemetry.recordCommand(cmd.name, 'prefix');
 		const result = await cmd.execute(searchTerm, {}, client);
 		if (result === null) {
-			return message.channel.send(`No results found for "**${searchTerm}**".`);
+			return message.channel.send(`No results found for "**${escapeMarkdown(searchTerm).slice(0, 100)}**".`);
 		}
-		if (result.paginated) {
-			return sendPaginated(message, result);
-		}
-		return message.channel.send({ embeds: [result] });
+		return sendResult(message, result);
 	}
 	catch (err) {
 		telemetry.recordError(cmd.name, err);
 		log.error(`Error handling text command ${commandName}:`, err.message);
-		return message.channel.send('Something went wrong fetching that info. Please try again.');
+		return message.channel.send(errorMessage(err));
 	}
 });
 
@@ -142,19 +161,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
 		if (query.length < 2) return interaction.respond([]);
 
 		try {
-			const nameField = cmd.autocompleteNameField || 'name';
-			const results = await apiSearch(cmd.autocompleteEndpoint, query, {
-				per_page: '10',
-				...cmd.autocompleteParams,
+			// Answered from a locally cached name list, so typing doesn't spend the API's rate limit.
+			const names = await suggest(query, {
+				endpoint: cmd.autocompleteEndpoint,
+				field: cmd.autocompleteNameField || 'name',
+				params: cmd.autocompleteParams,
+				fallback: apiSearch,
 			});
-			const choices = results.slice(0, 25).map((r) => {
-				const name = (r[nameField] || r.name || '').slice(0, 100);
-				return { name, value: name };
-			});
-			await interaction.respond(choices);
+			await interaction.respond(names.map((name) => ({ name: name.slice(0, 100), value: name.slice(0, 100) })));
 		}
 		catch {
-			await interaction.respond([]);
+			await interaction.respond([]).catch(Function.prototype);
 		}
 
 		return;
@@ -166,7 +183,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 	if (!cmd) return;
 
 	if (isOnCooldown(interaction.user.id)) {
-		return interaction.reply({ content: 'Please wait a moment before using another command.', ephemeral: true });
+		return interaction.reply({ content: 'Please wait a moment before using another command.', flags: MessageFlags.Ephemeral });
 	}
 
 	const search = interaction.options.getString('query') || '';
@@ -177,17 +194,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
 		if (val) options[key] = val;
 	}
 
-	await interaction.deferReply({ ephemeral: !!cmd.ephemeral });
+	await interaction.deferReply(cmd.ephemeral ? { flags: MessageFlags.Ephemeral } : {});
 
 	try {
 		telemetry.recordCommand(cmd.name, 'slash');
 		const result = await cmd.execute(search, options, client);
-		await sendResult(interaction, result, cmd);
+		await sendResult(interaction, result);
 	}
 	catch (err) {
 		telemetry.recordError(cmd.name, err);
 		log.error(`Error handling /${interaction.commandName}:`, err.message);
-		return interaction.editReply({ content: 'Something went wrong fetching that info. Please try again.' });
+		return interaction.editReply({ content: errorMessage(err) });
 	}
 });
 
@@ -223,5 +240,25 @@ async function login() {
 		process.exit(1);
 	}
 }
+
+// --- Process safety ---
+
+client.on(Events.Error, (err) => log.error('Discord client error:', err.message));
+
+process.on('unhandledRejection', (reason) => {
+	log.error('Unhandled promise rejection:', reason instanceof Error ? reason.stack || reason.message : reason);
+});
+
+// pm2 sends SIGINT/SIGTERM on restart; close the gateway connection cleanly instead of being cut off.
+let shuttingDown = false;
+function shutdown(signal) {
+	if (shuttingDown) return;
+	shuttingDown = true;
+	log.info(`${signal} received; shutting down`);
+	client.destroy().finally(() => process.exit(0));
+	setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 login();
