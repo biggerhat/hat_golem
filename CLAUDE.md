@@ -10,7 +10,8 @@ Hat Gamin (repo: hat_golem) is a Discord bot that queries the BiggerHat.net v1 A
 
 - `npm install` — install dependencies
 - `npm start` — run the bot directly
-- `npm run deploy` — register slash commands with Discord
+- `npm run deploy` — register slash commands with Discord (set `DISCORD_GUILD_ID` to register to one server instantly)
+- `npm run update` — on the Forge server only: pull `main`, install, check commands load, register slash commands, restart the Supervisor process (`deploy/forge.sh`)
 - `npm run pm2:start` — start with pm2
 - `npm run pm2:restart` — restart after changes
 - `npm run pm2:logs` — view logs
@@ -30,7 +31,8 @@ Hat Gamin (repo: hat_golem) is a Discord bot that queries the BiggerHat.net v1 A
 - `lib/constants.js` — base URLs, embed colors, cache/cooldown settings.
 - `tests/` — `node:test` unit tests with a mocked `fetch` (`tests/helpers.js`).
 - `docs/api-coverage.md` — which API endpoints the bot uses and which it doesn't. Update it when you add a command or the API gains an endpoint.
-- `deploy-commands.js` — one-time script to register slash commands with Discord's API.
+- `deploy-commands.js` — registers slash commands with Discord's API; exits non-zero on failure so `npm run update` stops before restarting.
+- `deploy/forge.sh` — the server update script behind `npm run update`. The bot is stateless (no database), so it takes no backup. Keep its steps in order: a failing step must stop the restart.
 
 All API calls go through `apiSearch()` which hits `https://biggerhat.net/api/v1/{endpoint}?search=...`. The BiggerHat API source lives in the `biggerhat_v3` repository.
 
@@ -47,6 +49,8 @@ Environment variables via `.env` (see `.env.example`):
 - `COMMAND_PREFIX` — prefix for message commands (default: `!`)
 - `BOT_TELEMETRY_TOKEN` — shared secret for heartbeats; must equal `BOT_TELEMETRY_TOKEN` in the BiggerHat v3 `.env` (optional)
 - `API_BASE_URL` — BiggerHat base URL (default: `https://biggerhat.net`)
+- `DISCORD_GUILD_ID` — register slash commands to one server instead of globally (optional, development)
+- `SUPERVISOR_PROGRAM` — Forge process name (`daemon-<id>`) for `npm run update` (server only)
 
 `.env` is in `.gitignore`; never commit secrets.
 
