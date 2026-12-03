@@ -19,6 +19,7 @@ optional `!` prefix) in chat.
 | `miniature` | | Search for a specific miniature / sculpt |
 | `upgrade`, `crew` | `bupgrade`, `bcrew` | Search a character upgrade or crew upgrade |
 | `keyword` | `bkeyword` | Look up a keyword and its characters |
+| `spoiler` | `bspoiler` | Look up cards that are revealed but not released yet. Every other command shows released content only; this one asks the API for spoilers and hides the answer behind Discord spoiler tags. Optional `type` (character, upgrade, keyword, action, ability, trigger, marker, token); with none it looks in characters, upgrades and keywords (three requests) |
 | `faction`, `scheme`, `strategy` | `bscheme`, `bstrategy` | Faction info, schemes and strategies |
 | `marker`, `token`, `terrain` | `bmarker`, `btoken` | Marker sizes and traits, token info, terrain traits |
 | `blueprint`, `package` | `box` | Sculpts/blueprints and products/boxes |

@@ -27,6 +27,7 @@ List endpoints leave out nested data. After a search returns exactly one result,
 | `mini` | `characters` |
 | `miniature` | `miniatures` |
 | `keyword` | `keywords` |
+| `spoiler` | `characters`, `upgrades`, `keywords` (or the one named by `type`), each with `include=spoiler`; only items whose `release_status` is `spoiler` are shown. The API leaves spoilers out unless `include=spoiler` is passed, and never returns beta content |
 | `upgrade`, `crew` | `upgrades` (`crew` filters `domain=crew`) |
 | `action` | `actions` |
 | `ability` | `abilities` |
