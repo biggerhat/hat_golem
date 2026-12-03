@@ -39,7 +39,7 @@ The bot never pings anyone: replies use `allowedMentions: { parse: [] }`, and se
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22 or newer
 - A Discord application and bot token ([Discord developer portal](https://discord.com/developers/applications))
 
 ## Setup
@@ -53,7 +53,7 @@ npm run deploy            # register the slash commands with Discord (run again 
 npm start
 ```
 
-For production, [pm2](https://pm2.keymetrics.io/) is supported: `npm run pm2:start`, `pm2:restart`, `pm2:logs`.
+For production, see [Deploying on Laravel Forge](#deploying-on-laravel-forge) below. [pm2](https://pm2.keymetrics.io/) also works: `npm run pm2:start`, `pm2:restart`, `pm2:logs`.
 
 ### Configuration
 
@@ -67,6 +67,20 @@ Set these in `.env` (never commit it; `.env.example` lists the names only).
 | `COMMAND_PREFIX` | no | Prefix for message commands (default `!`) |
 | `API_BASE_URL` | no | BiggerHat API base URL (default `https://biggerhat.net`) |
 | `BOT_TELEMETRY_TOKEN` | no | Shared secret for sending usage heartbeats to a BiggerHat instance. Telemetry is off when unset |
+| `DISCORD_GUILD_ID` | no | Register slash commands to this one server (they appear instantly) instead of globally (which can take a while). Leave it unset in production |
+| `SUPERVISOR_PROGRAM` | server only | The Forge process name (`daemon-<id>`) that `npm run update` restarts |
+
+## Deploying on Laravel Forge
+
+The bot only makes outbound connections, so it needs no domain, port or SSL, and it keeps no state, so there is nothing to back up: everything on the server comes from git, never from FTP. Use a background process (Forge runs it under Supervisor), not pm2: one process manager per machine.
+
+1. On the server, check `node -v` (22 or newer), then clone the repo to `/home/forge/hat_golem` (or create a git site pointed at it with zero-downtime deployments **off**). The repository is public, so no deploy key is needed.
+2. Create `/home/forge/hat_golem/.env` from `.env.example` with at least `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`.
+3. Run once by hand: `npm ci --omit=dev && npm run deploy`.
+4. **Processes tab > Add background process** (on the server or the site): name `hat_golem`, command `node index.js`, working directory `/home/forge/hat_golem`, user `forge`, 1 process. Forge still names the Supervisor program `daemon-<id>`; note the id.
+5. **Tell the script which process to restart:** add `SUPERVISOR_PROGRAM=daemon-<id>` to `.env` (`sudo supervisorctl status` lists the id).
+6. **Updating:** from `/home/forge/hat_golem` run `npm run update`. It pulls `main`, installs, checks that every command loads, re-registers the slash commands, restarts the process and shows the last log lines. It stops at the first error, so a failed step never restarts the bot onto half-updated code. For a shortcut, add `alias hatgolem-update='cd /home/forge/hat_golem && npm run update'` to `~/.bashrc`. To deploy from Forge's **Deploy Now** button instead, paste `deploy/forge.sh` into the site's deploy script.
+7. When you move from another host (for example an old FTP-managed copy), stop the old bot first: two instances on the same token answer every command twice.
 
 ## Development
 
@@ -80,7 +94,7 @@ it is loaded automatically. Set `noQuery: true` if it takes no search term, `eph
 `autocompleteEndpoint` (plus `autocompleteNameField` / `autocompleteParams`) to enable autocomplete. Run `npm run deploy` afterwards to register the slash command. See `CLAUDE.md` for the architecture
 notes and code style (tabs, single quotes, Stroustrup braces).
 
-CI (`.github/workflows/ci.yml`) runs lint, the tests, and a check that every command module loads.
+CI (`.github/workflows/ci.yml`) runs lint, the tests (which include a syntax check of the deploy script), and a check that every command module loads.
 
 ## Contributing and security
 
