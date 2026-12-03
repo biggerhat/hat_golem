@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { apiSearch, multiResultEmbed } = require('../lib/api');
+const { apiSearch, apiDetail, multiResultEmbed } = require('../lib/api');
 const { ACCENT_COLOR } = require('../lib/constants');
 
 module.exports = {
@@ -19,7 +19,7 @@ module.exports = {
 			return multiResultEmbed(search, results, (t) => `**${t.name}**`);
 		}
 
-		const terrain = results[0];
+		const terrain = await apiDetail('terrains', results[0]);
 		const fields = [];
 		if (terrain.description) {
 			fields.push({ name: 'Description', value: terrain.description.slice(0, 1024) });

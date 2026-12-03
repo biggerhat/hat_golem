@@ -16,6 +16,10 @@ The API allows **30 requests per minute per IP**, and every Discord user shares 
 
 Requests carry `User-Agent: hat-golem/<version>` so they can be told apart in the server logs.
 
+## Detail records
+
+List endpoints leave out nested data. After a search returns exactly one result, `keyword`, `action`, `trigger`, `package`, `blueprint`, `marker` and `terrain` fetch `GET <endpoint>/{slug}` (`blueprints/{id}`) for the nested part (characters, triggers, store links, terrains...). It is one extra request, cached for 5 minutes, and a failed lookup falls back to the list result. Multi-result pickers never spend one. Count this when thinking about the rate limit.
+
 ## Endpoints used
 
 | Command | Endpoint |

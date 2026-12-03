@@ -1,5 +1,8 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { apiSearch, pageUrl, multiResultEmbed } = require('../lib/api');
+const {
+	apiSearch, apiDetail, pageUrl, multiResultEmbed,
+} = require('../lib/api');
+const { label } = require('../lib/text');
 const { EMBED_COLOR } = require('../lib/constants');
 
 module.exports = {
@@ -20,7 +23,7 @@ module.exports = {
 				(p) => `[${p.name}](${pageUrl(`/packages/${p.slug}`)})${p.category_label || p.category ? ` — ${p.category_label || p.category}` : ''}`);
 		}
 
-		const pkg = results[0];
+		const pkg = await apiDetail('packages', results[0]);
 		const url = pageUrl(`/packages/${pkg.slug}`);
 		const fields = [];
 
@@ -30,7 +33,7 @@ module.exports = {
 		}
 
 		if (pkg.factions?.length) {
-			fields.push({ name: 'Factions', value: pkg.factions.join(', '), inline: true });
+			fields.push({ name: 'Factions', value: pkg.factions.map(label).join(', '), inline: true });
 		}
 		if (pkg.released_at) {
 			fields.push({ name: 'Released', value: pkg.released_at, inline: true });

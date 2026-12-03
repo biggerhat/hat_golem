@@ -1,5 +1,8 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { apiSearch, pageUrl, resolveImageUrl, multiResultEmbed } = require('../lib/api');
+const {
+	apiSearch, apiDetail, pageUrl, resolveImageUrl, multiResultEmbed,
+} = require('../lib/api');
+const { label } = require('../lib/text');
 const { EMBED_COLOR } = require('../lib/constants');
 
 module.exports = {
@@ -19,11 +22,11 @@ module.exports = {
 			return multiResultEmbed(search, results, (b) => `**${b.name}**`);
 		}
 
-		const bp = results[0];
+		const bp = await apiDetail('blueprints', results[0], 'id');
 		const fields = [];
 
 		if (bp.sculpt_version) {
-			fields.push({ name: 'Version', value: bp.sculpt_version, inline: true });
+			fields.push({ name: 'Version', value: label(bp.sculpt_version), inline: true });
 		}
 		if (bp.published_at) {
 			fields.push({ name: 'Published', value: bp.published_at, inline: true });

@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { apiSearch, pageUrl, multiResultEmbed } = require('../lib/api');
+const {
+	apiSearch, apiDetail, pageUrl, multiResultEmbed,
+} = require('../lib/api');
 const { ACCENT_COLOR } = require('../lib/constants');
 
 module.exports = {
@@ -20,7 +22,7 @@ module.exports = {
 				(m) => `${m.name} (${m.base_label || m.base + 'mm'})`);
 		}
 
-		const marker = results[0];
+		const marker = await apiDetail('markers', results[0]);
 		const fields = [
 			{ name: 'Size', value: marker.base_label || `${marker.base}mm`, inline: true },
 		];
