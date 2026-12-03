@@ -4,6 +4,7 @@ const { mockFetch } = require('./helpers');
 const api = require('../lib/api');
 const crewbuild = require('../commands/crewbuild');
 const lore = require('../commands/lore');
+const pkgCmd = require('../commands/package');
 
 beforeEach(() => api.resetForTests());
 
@@ -57,4 +58,17 @@ test('lore: a single entry lists its sources and characters', async () => {
 test('lore: no results returns null', async () => {
 	mockFetch([{ body: { data: [] } }]);
 	assert.equal(await lore.execute('zzz'), null);
+});
+
+test('package: a package without a category still builds an embed', async () => {
+	mockFetch([{ body: { data: [{ name: 'Mystery Box', slug: 'mystery-box', category: null, category_label: null, factions: ['arcanists'] }] } }]);
+	const embed = await pkgCmd.execute('mystery');
+	assert.equal(embed.data.title, 'Mystery Box');
+	assert.ok(!embed.data.fields.some((f) => f.name === 'Category'));
+});
+
+test('package: a single package shows its category when it has one', async () => {
+	mockFetch([{ body: { data: [{ name: 'Core Box', slug: 'core-box', category: 'core_box', category_label: 'Core Box' }] } }]);
+	const embed = await pkgCmd.execute('core');
+	assert.deepEqual(embed.data.fields.find((f) => f.name === 'Category')?.value, 'Core Box');
 });

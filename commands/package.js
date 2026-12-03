@@ -17,14 +17,17 @@ module.exports = {
 
 		if (results.length > 1) {
 			return multiResultEmbed(search, results,
-				(p) => `[${p.name}](${pageUrl(`/packages/${p.slug}`)}) — ${p.category_label || p.category}`);
+				(p) => `[${p.name}](${pageUrl(`/packages/${p.slug}`)})${p.category_label || p.category ? ` — ${p.category_label || p.category}` : ''}`);
 		}
 
 		const pkg = results[0];
 		const url = pageUrl(`/packages/${pkg.slug}`);
-		const fields = [
-			{ name: 'Category', value: pkg.category_label || pkg.category, inline: true },
-		];
+		const fields = [];
+
+		// Category is nullable on the API (packages without one), and Discord rejects empty field values.
+		if (pkg.category_label || pkg.category) {
+			fields.push({ name: 'Category', value: pkg.category_label || pkg.category, inline: true });
+		}
 
 		if (pkg.factions?.length) {
 			fields.push({ name: 'Factions', value: pkg.factions.join(', '), inline: true });
