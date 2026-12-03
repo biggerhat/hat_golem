@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { apiSearch, pageUrl, multiResultEmbed } = require('../lib/api');
+const {
+	apiSearch, apiDetail, pageUrl, multiResultEmbed,
+} = require('../lib/api');
 const { EMBED_COLOR } = require('../lib/constants');
 
 module.exports = {
@@ -25,14 +27,15 @@ module.exports = {
 
 		if (results.length > 1) {
 			return multiResultEmbed(search, results,
-				(a) => `[${a.name}](${pageUrl(`/actions?name_search=${encodeURIComponent(a.name)}`)}) (${a.type_label})`);
+				(a) => `[${a.name}](${pageUrl(`/actions?name_search=${encodeURIComponent(a.name)}`)}) ${a.type_label ? ` (${a.type_label})` : ''}`);
 		}
 
-		const action = results[0];
+		const action = await apiDetail('actions', results[0]);
 		const url = pageUrl(`/actions?name_search=${encodeURIComponent(action.name)}`);
-		const fields = [
-			{ name: 'Type', value: action.type_label || action.type, inline: true },
-		];
+		const fields = [];
+		if (action.type_label || action.type) {
+			fields.push({ name: 'Type', value: action.type_label || action.type, inline: true });
+		}
 
 		if (action.stat) {
 			let statStr = `${action.stat}`;
@@ -40,7 +43,8 @@ module.exports = {
 			fields.push({ name: 'Stat', value: statStr, inline: true });
 		}
 		if (action.range != null) {
-			fields.push({ name: 'Range', value: `${action.range}" (${action.range_type_label || action.range_type})`, inline: true });
+			const kind = action.range_type_label || action.range_type;
+			fields.push({ name: 'Range', value: `${action.range}"${kind ? ` (${kind})` : ''}`, inline: true });
 		}
 		if (action.target_number) {
 			fields.push({ name: 'TN', value: `${action.target_number}`, inline: true });

@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { apiSearch, pageUrl, multiResultEmbed } = require('../lib/api');
+const {
+	apiSearch, apiDetail, pageUrl, multiResultEmbed,
+} = require('../lib/api');
 const { EMBED_COLOR } = require('../lib/constants');
 
 module.exports = {
@@ -20,7 +22,7 @@ module.exports = {
 				(t) => `[${t.name}](${pageUrl(`/triggers?name_search=${encodeURIComponent(t.name)}`)})`);
 		}
 
-		const trigger = results[0];
+		const trigger = await apiDetail('triggers', results[0]);
 		const url = pageUrl(`/triggers?name_search=${encodeURIComponent(trigger.name)}`);
 		const fields = [];
 		if (trigger.description) {

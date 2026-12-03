@@ -1,12 +1,9 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { ApiError, apiSearch, apiFetch, multiResultEmbed } = require('../lib/api');
 const { EMBED_COLOR } = require('../lib/constants');
+const { escapeText, label } = require('../lib/text');
 
 const SHARE_CODE = /^[A-Za-z0-9]{12}$/;
-
-function label(value) {
-	return String(value || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
 
 async function fetchBuild(code) {
 	try {
@@ -25,15 +22,15 @@ function buildEmbed(build) {
 		.setTitle(build.name || 'Crew build')
 		.setURL(build.url);
 
-	const header = [build.master && `**${build.master}**`, label(build.faction), build.encounter_size && `${build.encounter_size}ss`]
+	const header = [build.master && `**${escapeText(build.master)}**`, label(build.faction), build.encounter_size && `${build.encounter_size}ss`]
 		.filter(Boolean).join(' · ');
 	const parts = [header];
 	if (build.members?.length) {
-		parts.push(build.members.map((m) => `${m.display_name}${m.cost != null ? ` (${m.cost})` : ''}`).join('\n'));
+		parts.push(build.members.map((m) => `${escapeText(m.display_name)}${m.cost != null ? ` (${m.cost})` : ''}`).join('\n'));
 	}
-	const upgrades = (build.crew_upgrades || []).filter((u) => u.is_active !== false).map((u) => u.name);
+	const upgrades = (build.crew_upgrades || []).filter((u) => u.is_active !== false).map((u) => escapeText(u.name));
 	if (upgrades.length) parts.push(`**Crew upgrades:** ${upgrades.join(', ')}`);
-	if (build.user) parts.push(`Built by ${build.user}`);
+	if (build.user) parts.push(`Built by ${escapeText(build.user)}`);
 
 	return embed.setDescription(parts.join('\n\n').slice(0, 4096));
 }
@@ -59,7 +56,7 @@ module.exports = {
 
 		if (results.length > 1) {
 			return multiResultEmbed(term, results,
-				(b) => `[${b.name}](${b.url}) · ${b.master || label(b.faction)} · \`${b.share_code}\``);
+				(b) => `[${escapeText(b.name)}](${b.url}) · ${escapeText(b.master || label(b.faction))} · \`${b.share_code}\``);
 		}
 
 		const build = await fetchBuild(results[0].share_code);

@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { apiSearch, pageUrl, multiResultEmbed } = require('../lib/api');
+const {
+	apiSearch, apiDetail, pageUrl, multiResultEmbed,
+} = require('../lib/api');
 const { EMBED_COLOR } = require('../lib/constants');
 
 module.exports = {
@@ -20,17 +22,16 @@ module.exports = {
 				(k) => `[${k.name}](${pageUrl(`/keywords/${k.slug}`)})`);
 		}
 
-		const keyword = results[0];
+		const keyword = await apiDetail('keywords', results[0]);
 		const chars = keyword.characters || [];
 		const url = pageUrl(`/keywords/${keyword.slug}`);
 
-		let description = '';
+		let description = `[${keyword.name} Page](${url})`;
 		if (chars.length) {
-			description = chars
+			description += `\n\n${chars
 				.map((c) => `[${c.display_name}](${pageUrl(`/characters/${c.slug}`)})`)
-				.join('\n');
+				.join('\n')}`;
 		}
-		description += `\n\n[${keyword.name} Page](${url})`;
 
 		const embed = new EmbedBuilder()
 			.setColor(EMBED_COLOR)
