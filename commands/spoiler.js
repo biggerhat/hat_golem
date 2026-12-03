@@ -37,7 +37,7 @@ function lineFor({ kind, item }) {
 
 module.exports = {
 	name: 'spoiler',
-	aliases: ['bspoiler'],
+	aliases: [],
 	description: 'Look up revealed-but-unreleased cards (hidden behind spoiler tags)',
 	slash: new SlashCommandBuilder()
 		.setName('spoiler')
