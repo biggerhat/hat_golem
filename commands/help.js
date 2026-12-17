@@ -28,6 +28,7 @@ module.exports = {
 				'`/action <name>` — Search for an action',
 				'`/ability <name>` — Search for an ability',
 				'`/trigger <name>` — Search for a trigger',
+				'`/spoiler <name>` — Look up cards that are revealed but not released yet (hidden behind spoiler tags)',
 				'`/lore <name>` — Find the novellas, articles and broadcasts a piece of lore appears in',
 				'',
 				'**Encounter**',
